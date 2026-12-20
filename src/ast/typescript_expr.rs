@@ -3,9 +3,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use tree_sitter::Node;
 
 use crate::ast::member_walk::{
-    ExprConfig, LookupSyntax, StringTables, extract_kv_pair_keys, is_inside_method_ancestor,
-    line_of, node_text,
+    ExprConfig, LookupSyntax, StringTables, collect_stated_record, extract_kv_pair_keys,
+    is_inside_method_ancestor, line_of, node_text,
 };
+
+const TS_LOGIC_KINDS: &[&str] = &[
+    "arrow_function",
+    "function_expression",
+    "ternary_expression",
+    "binary_expression",
+];
 use crate::domain::code_graph::{
     CallOrAttrSite, CatalogueEntryLiteral, FileUnit, RegistryLookupSite, TypeCheckSite,
     strip_generics,
@@ -167,7 +174,10 @@ pub fn inspect_ts_expr(
     match node.kind() {
         "call_expression" => inspect_ts_call(node, bytes, tables, unit),
         "subscript_expression" => inspect_ts_subscript(node, bytes, tables, unit),
-        "new_expression" => inspect_ts_new_catalogue_entry(node, bytes, tables.config, unit),
+        "new_expression" => {
+            inspect_ts_new_catalogue_entry(node, bytes, tables.config, unit);
+            collect_stated_record(node, "constructor", TS_LOGIC_KINDS, bytes, unit);
+        }
         "binary_expression" => inspect_ts_binary(node, bytes, tables.config, unit),
         "switch_statement" => record_ts_switch_tags(node, bytes, tables.config, unit),
         "if_statement" => record_ts_if_tags(node, bytes, tables.config, unit),

@@ -73,6 +73,7 @@ impl LanguageExtractor for RustExtractor {
             call_sites: Vec::new(),
             attribute_chains: Vec::new(),
             catalogue_instantiations: Vec::new(),
+            stated_records: Vec::new(),
             identifiers: BTreeSet::new(),
         };
 

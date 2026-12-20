@@ -40,6 +40,7 @@ pub struct FileUnit {
     pub call_sites: Vec<CallOrAttrSite>,
     pub attribute_chains: Vec<AttributeChainSite>,
     pub catalogue_instantiations: Vec<CatalogueEntryLiteral>,
+    pub stated_records: Vec<StatedRecord>,
     pub identifiers: BTreeSet<String>,
 }
 
@@ -154,6 +155,12 @@ pub struct CatalogueEntryLiteral {
     pub line: usize,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct StatedRecord {
+    pub builds: String,
+    pub lines: (usize, usize),
+}
+
 #[derive(Debug, Default)]
 pub struct CodeGraph {
     pub files: BTreeMap<String, FileUnit>,
@@ -232,6 +239,15 @@ impl CodeGraph {
                 Some((unit, ty))
             })
             .collect()
+    }
+
+    pub fn stated_record_at(&self, file: &str, start: usize, end: usize) -> Option<&str> {
+        self.files
+            .get(file)?
+            .stated_records
+            .iter()
+            .find(|r| r.lines == (start, end))
+            .map(|r| r.builds.as_str())
     }
 
     pub fn file_declares_symbol(&self, rel_path: &str, symbol: &str) -> bool {

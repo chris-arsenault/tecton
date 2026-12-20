@@ -3,7 +3,19 @@ use std::collections::{BTreeMap, BTreeSet};
 use tree_sitter::Node;
 
 use crate::ast::comments::parse_comment_metadata;
-use crate::ast::member_walk::ExprConfig;
+use crate::ast::member_walk::{ExprConfig, collect_stated_record};
+
+const PYTHON_LOGIC_KINDS: &[&str] = &[
+    "lambda",
+    "conditional_expression",
+    "binary_operator",
+    "boolean_operator",
+    "comparison_operator",
+    "list_comprehension",
+    "set_comprehension",
+    "dictionary_comprehension",
+    "generator_expression",
+];
 use crate::domain::code_graph::{
     AttributeChainSite, CallOrAttrSite, CatalogueEntryLiteral, DiscriminatorBranchSite, FileUnit,
     RegistryLookupSite, TagSwitchSite, TypeCheckSite,
@@ -134,7 +146,10 @@ fn inspect_python_expr_node(
                 unit.identifiers.insert(txt.to_string());
             }
         }
-        "call" => inspect_python_call(node, bytes, tables.config, unit),
+        "call" => {
+            inspect_python_call(node, bytes, tables.config, unit);
+            collect_stated_record(node, "function", PYTHON_LOGIC_KINDS, bytes, unit);
+        }
         "subscript" => inspect_python_subscript(node, bytes, tables, unit),
         "attribute" => inspect_python_attribute(node, bytes, unit),
         "if_statement" => inspect_python_if_tag_switch(node, bytes, &mut unit.tag_switches),

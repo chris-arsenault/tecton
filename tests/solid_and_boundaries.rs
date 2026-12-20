@@ -801,6 +801,86 @@ def beta(values: list[int], factor: int, base: int) -> list[int]:
     }
 }
 
+fn duplicated_rows(extra_field: &str, logic: bool) -> String {
+    let row = |name: &str, v: f64| {
+        let traits: String = ["inlets", "capes", "bodies", "bars", "reefs"]
+            .iter()
+            .map(|t| {
+                format!(
+                    "    {t}=Trait(\n        rate=across(fine={v}, broad={v}),\n        aspect=steady({v}),\n        spread={v},\n        taper={v},\n        wander={v},\n    ),\n"
+                )
+            })
+            .collect();
+        format!("{name} = Shape(\n{traits}{extra_field})\n\n")
+    };
+    let copied = |name: &str| {
+        let steps: String = (0..14)
+            .map(|i| format!("    total += low * {i} + high if low > {i} else low - high / {i}\n"))
+            .collect();
+        format!(
+            "def {name}(low: float, high: float) -> float:\n    total = 0.0\n{steps}    return total\n\n"
+        )
+    };
+    let mut source = row("A", 0.1) + &row("B", 0.2);
+    if logic {
+        source += &(copied("first") + &copied("second"));
+    }
+    source
+}
+
+#[test]
+fn accepted_rows_stay_accepted_when_edited_and_copied_logic_still_fails() {
+    let tmp = TempDir::new().unwrap();
+    let mut manifest = seed_clean_workspace(tmp.path());
+    let init = std::process::Command::new("git")
+        .arg("init")
+        .current_dir(tmp.path())
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    write_repo_file(tmp.path(), ".qlty/qlty.toml", "config_version = \"0\"\n");
+    let file = "src/pkg/catalogues/rows.py";
+    let mut duplicates = |source: String, accepted: bool| {
+        manifest.exemptions.clear();
+        if accepted {
+            manifest
+                .exemptions
+                .push(tecton::domain::manifest::Exemption {
+                    rule: "ARCH-QLTY-DUP".to_string(),
+                    target: format!("{file}:Shape"),
+                    reason: "Rows state separately fitted values".to_string(),
+                });
+        }
+        write_repo_file(tmp.path(), file, &source);
+        let graph = WorkspaceScanner::from_manifest(&manifest)
+            .scan(tmp.path(), &manifest)
+            .unwrap();
+        let report = ArchitectureEngine::new()
+            .check(
+                tmp.path(),
+                &tmp.path().join("architecture.toml"),
+                &manifest,
+                &graph,
+                CheckFilter::default(),
+            )
+            .unwrap();
+        let found = report
+            .violations
+            .iter()
+            .filter(|v| v.rule_id == "ARCH-QLTY-DUP")
+            .count();
+        report.qlty_active.then_some(found)
+    };
+    let Some(unaccepted) = duplicates(duplicated_rows("", false), false) else {
+        return;
+    };
+    assert_eq!(unaccepted, 1);
+    assert_eq!(duplicates(duplicated_rows("", false), true), Some(0));
+    let edited = duplicated_rows("    grain=1.0,\n    coupling=0.5,\n", false);
+    assert_eq!(duplicates(edited, true), Some(0));
+    assert_eq!(duplicates(duplicated_rows("", true), true), Some(1));
+}
+
 #[test]
 fn tecton_crate_upholds_its_own_clean_architecture_manifest() {
     let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));

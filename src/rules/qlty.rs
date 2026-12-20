@@ -322,7 +322,7 @@ fn build_duplication_violation(
         principle: "DRY — Code Duplication Requiring SOLID Extraction".to_string(),
         file: rel_path.to_string(),
         line: start,
-        subject: f.properties.structural_hash.clone(),
+        subject: duplicated_subject(ctx, (rel_path, start, end), &siblings, &f.properties),
         summary: format!(
             "YOU HAVE CODE DUPLICATION ({kind_label}, {lines} lines at {rel_path}:{start}-{end} <-> {:?}) — extract a SOLID abstraction",
             sibling_labels
@@ -336,6 +336,23 @@ fn build_duplication_violation(
         remedy: extraction,
         authority,
     }
+}
+
+fn duplicated_subject(
+    ctx: &EvaluationContext<'_>,
+    (file, start, end): (&str, usize, usize),
+    siblings: &[(String, usize, usize)],
+    props: &QltyProps,
+) -> Option<String> {
+    ctx.graph
+        .stated_record_at(file, start, end)
+        .filter(|record| {
+            siblings
+                .iter()
+                .all(|(p, s, e)| ctx.graph.stated_record_at(p, *s, *e) == Some(*record))
+        })
+        .map(str::to_string)
+        .or_else(|| props.structural_hash.clone())
 }
 
 fn is_data_ctor_node(kind: &str) -> bool {

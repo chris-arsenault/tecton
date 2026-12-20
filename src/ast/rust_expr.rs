@@ -3,9 +3,19 @@ use std::collections::{BTreeMap, BTreeSet};
 use tree_sitter::Node;
 
 use crate::ast::member_walk::{
-    ExprConfig, LookupSyntax, StringTables, extract_kv_pair_keys, is_inside_method_ancestor,
-    line_of, node_text,
+    ExprConfig, LookupSyntax, StringTables, collect_stated_record, extract_kv_pair_keys,
+    is_inside_method_ancestor, line_of, node_text,
 };
+
+const RUST_LOGIC_KINDS: &[&str] = &[
+    "closure_expression",
+    "if_expression",
+    "match_expression",
+    "binary_expression",
+    "for_expression",
+    "while_expression",
+    "loop_expression",
+];
 use crate::domain::code_graph::{
     CallOrAttrSite, CatalogueEntryLiteral, FileUnit, RegistryLookupSite, strip_generics,
 };
@@ -95,7 +105,10 @@ pub fn inspect_rust_expr(
                 tables.record_lookup(&RUST_LOOKUP, (node, c, node.named_child(1)), bytes, unit);
             }
         }
-        "struct_expression" => inspect_rust_struct_literal(node, bytes, tables.config, unit),
+        "struct_expression" => {
+            inspect_rust_struct_literal(node, bytes, tables.config, unit);
+            collect_stated_record(node, "name", RUST_LOGIC_KINDS, bytes, unit);
+        }
         "macro_invocation" => inspect_rust_matches_macro(node, bytes, tables.config, unit),
         "match_expression" => record_rust_match_tags(node, bytes, tables.config, unit),
         "if_expression" => record_rust_if_tags(node, bytes, tables.config, unit),

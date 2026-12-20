@@ -4,7 +4,7 @@ use tree_sitter::Node;
 
 use crate::domain::code_graph::{
     AttributeChainSite, DiscriminatorBranchSite, FileUnit, MethodDef, RegistryLookupSite,
-    TagSwitchSite,
+    StatedRecord, TagSwitchSite, strip_generics,
 };
 use crate::domain::manifest::{
     ProjectMeta, default_discriminator_fields, default_registry_identifiers,
@@ -241,6 +241,37 @@ pub fn extract_kv_pair_keys(
         keys.push(unquote(k, bytes)?);
     }
     (keys.len() >= 2).then_some(keys)
+}
+
+pub fn collect_stated_record(
+    node: Node<'_>,
+    callee_field: &str,
+    logic_kinds: &[&str],
+    bytes: &[u8],
+    unit: &mut FileUnit,
+) {
+    let (start, end) = (node.start_position().row, node.end_position().row);
+    if start == end || subtree_has_kind(node, logic_kinds) {
+        return;
+    }
+    let Some(callee) = node.child_by_field_name(callee_field) else {
+        return;
+    };
+    let builds = strip_generics(node_text(callee, bytes)).trim();
+    if !builds.is_empty() {
+        unit.stated_records.push(StatedRecord {
+            builds: builds.to_string(),
+            lines: (start + 1, end + 1),
+        });
+    }
+}
+
+fn subtree_has_kind(node: Node<'_>, kinds: &[&str]) -> bool {
+    let mut cursor = node.walk();
+    kinds.contains(&node.kind())
+        || node
+            .children(&mut cursor)
+            .any(|c| subtree_has_kind(c, kinds))
 }
 
 pub fn is_inside_method_ancestor(
