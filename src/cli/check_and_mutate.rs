@@ -268,7 +268,7 @@ pub fn cmd_arconis(
             }
             if report.is_clean() {
                 println!(
-                    "arch arconis check: OK ({} source-linked items verified in {})",
+                    "tecton arconis check: OK ({} source-linked items verified in {})",
                     report.linked_items, report.diagram_path
                 );
                 return Ok(0);

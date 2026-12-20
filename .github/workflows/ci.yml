@@ -8,20 +8,33 @@ on:
   workflow_dispatch:
 
 permissions:
-  id-token: write
   contents: read
-  actions: read
 
 jobs:
   ci:
-    uses: chris-arsenault/ahara/.github/workflows/ci.yml@main
-    with:
-      deploy: false
-      rust_extra_ci_commands: |
-        cargo test --locked
-        cargo build --locked --release
-        ./target/release/tecton check
-    secrets: inherit
+    name: CI
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: chris-arsenault/ahara/.github/actions/governance-check@main
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Lint rustfmt
+        run: cargo fmt -- --check
+      - name: Lint clippy
+        run: cargo clippy --locked --all-targets -- -D warnings -W clippy::cognitive_complexity
+      - name: Test Rust
+        run: cargo test --locked
+      - name: Self-check Tecton
+        run: |
+          cargo build --locked --release
+          ./target/release/tecton check
 
   release-check:
     name: Check release version
