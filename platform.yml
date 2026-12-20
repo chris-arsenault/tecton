@@ -1,0 +1,5 @@
+project: tecton
+prefix: tecton
+stack:
+  - rust
+rust_artifacts: {}

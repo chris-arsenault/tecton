@@ -1,0 +1,92 @@
+name: Tecton Architecture & SOLID Check
+description: Install Tecton (prebuilt release binary with Cargo fallback) and verify Clean Architecture boundaries, SOLID OOP invariants, and Qlty structural smells.
+
+inputs:
+  version:
+    description: Release tag to install (e.g. v0.1.0 or latest)
+    required: false
+    default: latest
+  root:
+    description: Target repository root directory
+    required: false
+    default: "."
+  manifest:
+    description: Optional custom manifest path relative to root
+    required: false
+    default: ""
+  args:
+    description: CLI arguments to pass to tecton (set empty string to install without running)
+    required: false
+    default: check
+
+runs:
+  using: composite
+  steps:
+    - name: Install Tecton
+      shell: bash
+      env:
+        TECTON_VERSION: ${{ inputs.version }}
+        ACTION_DIR: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        BIN_DIR="${RUNNER_TEMP}/tecton-bin"
+        mkdir -p "${BIN_DIR}"
+
+        OS="$(uname -s)"
+        ARCH="$(uname -m)"
+        TARGET=""
+        case "${OS}-${ARCH}" in
+          Linux-x86_64) TARGET="x86_64-unknown-linux-gnu" ;;
+          Linux-aarch64|Linux-arm64) TARGET="aarch64-unknown-linux-gnu" ;;
+          Darwin-arm64|Darwin-aarch64) TARGET="aarch64-apple-darwin" ;;
+        esac
+
+        INSTALLED=0
+        if [[ -n "${TARGET}" ]]; then
+          if [[ "${TECTON_VERSION}" == "latest" ]]; then
+            BASE_URL="https://github.com/chris-arsenault/tecton/releases/latest/download"
+          else
+            BASE_URL="https://github.com/chris-arsenault/tecton/releases/download/${TECTON_VERSION}"
+          fi
+          ARCHIVE="${RUNNER_TEMP}/tecton-${TARGET}.tar.gz"
+          SUMS="${RUNNER_TEMP}/tecton-SHA256SUMS"
+          if curl --proto '=https' --tlsv1.2 -fsSL "${BASE_URL}/tecton-${TARGET}.tar.gz" -o "${ARCHIVE}" 2>/dev/null \
+            && curl --proto '=https' --tlsv1.2 -fsSL "${BASE_URL}/SHA256SUMS" -o "${SUMS}" 2>/dev/null; then
+            EXPECTED="$(awk -v f="tecton-${TARGET}.tar.gz" '$2 == f { print $1 }' "${SUMS}")"
+            if [[ -n "${EXPECTED}" ]]; then
+              if command -v sha256sum >/dev/null 2>&1; then
+                ACTUAL="$(sha256sum "${ARCHIVE}" | awk '{ print $1 }')"
+              else
+                ACTUAL="$(shasum -a 256 "${ARCHIVE}" | awk '{ print $1 }')"
+              fi
+              if [[ "${ACTUAL}" == "${EXPECTED}" ]]; then
+                tar -xzf "${ARCHIVE}" -C "${BIN_DIR}"
+                chmod +x "${BIN_DIR}/tecton"
+                INSTALLED=1
+              fi
+            fi
+          fi
+        fi
+
+        if [[ "${INSTALLED}" -eq 0 ]]; then
+          cargo build --locked --release --manifest-path "${ACTION_DIR}/Cargo.toml"
+          cp "${ACTION_DIR}/target/release/tecton" "${BIN_DIR}/tecton"
+        fi
+        echo "${BIN_DIR}" >> "${GITHUB_PATH}"
+
+    - name: Run Tecton
+      if: inputs.args != ''
+      shell: bash
+      env:
+        INPUT_ROOT: ${{ inputs.root }}
+        INPUT_MANIFEST: ${{ inputs.manifest }}
+        INPUT_ARGS: ${{ inputs.args }}
+      run: |
+        set -euo pipefail
+        CMD=(tecton --root "${INPUT_ROOT}")
+        if [[ -n "${INPUT_MANIFEST}" ]]; then
+          CMD+=(--manifest "${INPUT_MANIFEST}")
+        fi
+        # shellcheck disable=SC2206
+        EXTRA=(${INPUT_ARGS})
+        "${CMD[@]}" "${EXTRA[@]}"

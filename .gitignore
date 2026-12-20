@@ -1,0 +1,7 @@
+/target
+/target-*
+/coverage
+/ahara-rust-lint.ok
+.env
+.DS_Store
+.sulion-paste/

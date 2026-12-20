@@ -1,0 +1,73 @@
+# Self-architecture manifest for `tecton` (dogfooding strict Clean Architecture & SOLID OOP).
+
+[project]
+name = "tecton"
+description = "AST-driven software architecture manifest, agent briefing CLI, and SOLID OOP boundary verifier."
+scan_roots = ["src"]
+require_component_coverage = ["src"]
+forbid_inline_suppressions = true
+forbid_component_cycles = true
+forbid_module_cycles = true
+
+[roles.domain]
+summary = "Pure manifest, structural code-graph, and violation domain models independent of AST parsers and CLI I/O."
+tier = "domain-value"
+forbid_tag_switches = true
+max_stateful_lcom4 = 1
+max_chain_depth = 2
+may_depend_on_roles = ["domain"]
+
+[roles.extractor]
+summary = "Tree-sitter language adapters translating Python, Rust, and TypeScript syntax trees into the domain CodeGraph."
+tier = "domain-mechanism"
+max_protocol_methods = 4
+max_stateful_lcom4 = 1
+max_chain_depth = 2
+may_depend_on_roles = ["domain", "extractor"]
+
+[roles.evaluator]
+summary = "Composable Clean Architecture, SOLID OOP, Qlty, and mechanism rule evaluators over (Manifest, CodeGraph)."
+tier = "domain-policy"
+forbid_tag_switches = true
+max_protocol_methods = 4
+max_stateful_lcom4 = 1
+max_chain_depth = 2
+may_depend_on_roles = ["domain", "evaluator"]
+
+[roles.bridge]
+summary = "Arconis diagram source-link verification and canvas-language emission."
+tier = "application"
+max_stateful_lcom4 = 1
+max_chain_depth = 2
+may_depend_on_roles = ["domain", "extractor", "bridge"]
+
+[roles.cli]
+summary = "Command-line interface, starter repository initializer, and validated manifest mutators."
+tier = "delivery"
+max_stateful_lcom4 = 1
+may_depend_on_roles = ["domain", "extractor", "evaluator", "bridge", "cli"]
+
+[components."tecton.domain"]
+role = "domain"
+responsibility = "Canonical manifest schema, structural CodeGraph, LCOM4/immutability queries, and CheckReport types."
+paths = ["src/domain/**/*.rs"]
+
+[components."tecton.ast"]
+role = "extractor"
+responsibility = "Tree-sitter AST extraction behind the LanguageExtractor trait."
+paths = ["src/ast/**/*.rs"]
+
+[components."tecton.rules"]
+role = "evaluator"
+responsibility = "RuleEvaluator implementations for ADP cycles, DIP, Encapsulation, Law of Demeter, OCP, LSP, ISP, SRP cohesion/immutability, Qlty smells, and mechanisms."
+paths = ["src/rules/**/*.rs"]
+
+[components."tecton.arconis"]
+role = "bridge"
+responsibility = "Arconis `.arconis` source/anchor checking and architecture layer generation."
+paths = ["src/arconis*.rs"]
+
+[components."tecton.cli"]
+role = "cli"
+responsibility = "Agent CLI commands (`init`, `overview`, `brief`, `patterns`, `inspect`, `graph`, `check`, mutators, `arconis`)."
+paths = ["src/cli/**/*.rs", "src/lib.rs", "src/main.rs"]

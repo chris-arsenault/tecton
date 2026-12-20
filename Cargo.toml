@@ -1,0 +1,39 @@
+[package]
+name = "tecton"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+description = "AST-driven software architecture manifest, agent briefing CLI, and SOLID OOP boundary verifier"
+repository = "https://github.com/chris-arsenault/tecton"
+homepage = "https://github.com/chris-arsenault/tecton"
+readme = "README.md"
+keywords = ["architecture", "clean-architecture", "solid", "tree-sitter", "cli"]
+categories = ["command-line-utilities", "development-tools"]
+
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+cognitive_complexity = "warn"
+too_many_arguments = "warn"
+type_complexity = "warn"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4.5", features = ["derive"] }
+globset = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+toml = "0.8"
+tree-sitter = "0.25"
+tree-sitter-python = "0.25"
+tree-sitter-rust = "0.24"
+tree-sitter-typescript = "0.23"
+walkdir = "2"
+
+[dev-dependencies]
+tempfile = "3"
